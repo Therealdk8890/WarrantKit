@@ -120,14 +120,13 @@ def test_sdk_rejects_invalid_arguments_before_side_effect(
     server.add_tool(
         wrap_mcp_tool(write_record, admission, gateway, warrant_verifier=verifier)
     )
-    # SDK majors expose validation failures differently. Require an explicit
-    # error and no handler invocation, then demonstrate healthy valid dispatch.
-    try:
-        result = asyncio.run(server.call_tool("write_record", invalid))
-    except Exception as exc:
-        assert "value" in str(exc).lower()
+    # Direct SDK dispatch raises its documented ToolError for invalid input.
+    if major == "1":
+        error = import_module("mcp.server.fastmcp.exceptions").ToolError
     else:
-        assert getattr(result, "is_error", False)
+        error = import_module("mcp.server.mcpserver.exceptions").ToolError
+    with pytest.raises(error, match="value"):
+        asyncio.run(server.call_tool("write_record", invalid))
     assert calls == []
     valid = asyncio.run(server.call_tool("write_record", {"value": "valid"}))
     if major == "2":
