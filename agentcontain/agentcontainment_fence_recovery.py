@@ -23,9 +23,10 @@ def reconcile_agentcontainment_registries(
     """Reconstruct a missing downstream fence from two persisted registries.
 
     The fence registry is prepared before containment and survives missing
-    incident records. An incident record, if present, must agree and must not
-    indicate recovery. If absent, the durable fence is still authoritative
-    containment intent, NOT evidence that external enforcers succeeded.
+    incident records. An incident must match this fence, or be a well-formed
+    recovered incident strictly superseded by this newer fence. If absent,
+    the durable fence is still authoritative containment intent, NOT evidence
+    that external enforcers succeeded.
 
     This does not authenticate arbitrary on-disk JSON against tampering.
     """
@@ -50,9 +51,20 @@ def reconcile_agentcontainment_registries(
         incidents = IncidentRegistry(incident_file)
         record = incidents.latest_for_agent(agent_id)
         if record is not None:
-            if (record.state not in (IncidentState.CONTAINED, IncidentState.PROOF_DEGRADED)
-                    or type(record.containment_epoch) is not int
-                    or record.containment_epoch != fence.containment_epoch):
+            valid_epoch = type(record.containment_epoch) is int and record.containment_epoch >= 0
+            same_fence = (valid_epoch
+                          and record.state in (IncidentState.CONTAINED, IncidentState.PROOF_DEGRADED)
+                          and record.containment_epoch == fence.containment_epoch)
+            # A later containment can persist its fence and crash before writing
+            # its incident. The previous recovered incident then remains latest.
+            # Never accept same-epoch recovery or malformed recovery epochs.
+            superseded_recovery = (
+                valid_epoch and record.state is IncidentState.RECOVERED
+                and type(record.recovery_epoch) is int
+                and record.recovery_epoch == record.containment_epoch + 1
+                and fence.containment_epoch > record.recovery_epoch
+            )
+            if not (same_fence or superseded_recovery):
                 raise DownstreamDenied("incident record conflicts with durable fence")
     authoritative = DurableFenceRecord(
         agent_id=agent_id, epoch=fence.containment_epoch,
@@ -207,16 +219,84 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class TrustedRegistryCheckpoint:
-    """Externally authenticated, freshness-protected per-agent snapshot pin.
+    """Externally authenticated, freshness-protected snapshot pin.
 
     The provider MUST authenticate agent identity, checkpoint provenance and
     freshness, and enforce monotonic progression across crashes/restores.
+    Legacy registry-bytes-v1 pins exact whole-file bytes; agent-records-v1
+    pins domain-separated, canonical projections of just this agent's records.
     This value is not a self-authenticating token.
     """
     agent_id: str
     epoch: int
     fence_sha256: str
     incident_sha256: str | None
+    # Existing four-field checkpoints keep their exact whole-file semantics.
+    digest_scope: str = "registry-bytes-v1"
+
+
+def agent_registry_checkpoint(
+    *, agent_id: str, fence_bytes: bytes, incident_bytes: bytes | None,
+) -> TrustedRegistryCheckpoint:
+    """Build a per-agent projection on the independently trusted writer side.
+
+    This is not authentication: the producer must authenticate the captured
+    registries and independently persist/freshen the resulting checkpoint.
+    Other agents' writes do not change this agent's commitment. All incident
+    records for the agent remain bound in their original relative order.
+    """
+    import hashlib
+    import json
+
+    if not isinstance(agent_id, str) or not agent_id:
+        raise DownstreamDenied("invalid checkpoint agent identity")
+
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate registry key")
+            result[key] = value
+        return result
+
+    def reject_constant(_value):
+        raise ValueError("non-finite registry value")
+
+    def project(data, kind):
+        if data is None:
+            return [], None
+        try:
+            document = json.loads(data, object_pairs_hook=unique_object,
+                                  parse_constant=reject_constant)
+            if (not isinstance(document, dict)
+                    or type(document.get("version")) is not int or document["version"] != 1
+                    or set(document) != {"version", "records"}
+                    or not isinstance(document["records"], list)
+                    or any(not isinstance(r, dict) for r in document["records"])):
+                raise ValueError("invalid registry envelope")
+            records = [r for r in document["records"] if r.get("agent_id") == agent_id]
+            if not records:
+                return [], None
+            canonical = json.dumps(
+                {"version": 1, "agent_id": agent_id, "records": records},
+                sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+            ).encode("utf-8")
+        except (ValueError, TypeError, UnicodeError) as exc:
+            raise DownstreamDenied("invalid registry projection") from exc
+        domain = ("warrantkit/checkpoint/agent-" + kind + "/v1\0").encode("ascii")
+        return records, hashlib.sha256(domain + canonical).hexdigest()
+
+    fences, fence_digest = project(fence_bytes, "fence")
+    _, incident_digest = project(incident_bytes, "incidents")
+    if (len(fences) != 1 or fence_digest is None
+            or set(fences[0]) != {"agent_id", "containment_epoch"}
+            or type(fences[0].get("containment_epoch")) is not int
+            or fences[0]["containment_epoch"] < 0):
+        raise DownstreamDenied("invalid agent fence projection")
+    return TrustedRegistryCheckpoint(
+        agent_id, fences[0]["containment_epoch"], fence_digest, incident_digest,
+        digest_scope="agent-records-v1",
+    )
 
 
 def reconcile_with_trusted_checkpoint(
@@ -235,7 +315,8 @@ def reconcile_with_trusted_checkpoint(
     checkpoint = read_trusted_checkpoint(agent_id)
     if (not isinstance(checkpoint, TrustedRegistryCheckpoint)
             or checkpoint.agent_id != agent_id
-            or type(checkpoint.epoch) is not int or checkpoint.epoch < 1):
+            or type(checkpoint.epoch) is not int or checkpoint.epoch < 1
+            or checkpoint.digest_scope not in ("registry-bytes-v1", "agent-records-v1")):
         raise DownstreamDenied("invalid independent registry checkpoint")
     verifier = pinned_registry_snapshot_verifier(
         expected_fence_sha256=checkpoint.fence_sha256,
@@ -246,6 +327,13 @@ def reconcile_with_trusted_checkpoint(
         fence_bytes: bytes, incident_bytes: bytes | None,
     ) -> bool:
         import json
+        if checkpoint.digest_scope == "agent-records-v1":
+            try:
+                return agent_registry_checkpoint(
+                    agent_id=agent_id, fence_bytes=fence_bytes, incident_bytes=incident_bytes,
+                ) == checkpoint
+            except DownstreamDenied:
+                return False
         if not verifier(original_fence, original_incident, fence_bytes, incident_bytes):
             return False
         try:
@@ -290,7 +378,8 @@ class MonotonicCheckpointStore:
         """
         if (not isinstance(proposed, TrustedRegistryCheckpoint)
                 or not isinstance(proposed.agent_id, str) or not proposed.agent_id
-                or type(proposed.epoch) is not int or proposed.epoch < 0):
+                or type(proposed.epoch) is not int or proposed.epoch < 0
+                or proposed.digest_scope not in ("registry-bytes-v1", "agent-records-v1")):
             raise DownstreamDenied("invalid checkpoint proposal")
         # Validate both digests, including optional incident presence.
         pinned_registry_snapshot_verifier(
@@ -304,6 +393,8 @@ class MonotonicCheckpointStore:
         if (not isinstance(previous, TrustedRegistryCheckpoint)
                 or previous.agent_id != proposed.agent_id):
             raise DownstreamDenied("checkpoint identity mismatch")
+        if previous.digest_scope != proposed.digest_scope:
+            raise DownstreamDenied("checkpoint digest scope mismatch")
         if (type(previous.epoch) is not int or previous.epoch < 0):
             raise DownstreamDenied("invalid previous checkpoint epoch")
         try:

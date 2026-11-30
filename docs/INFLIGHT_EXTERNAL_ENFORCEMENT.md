@@ -431,3 +431,46 @@ remote authorization, audit trail, or rollback-proof storage. Never expose
 this endpoint through a reverse proxy or public network. Production must
 provide a separately administered and authenticated authority with durable
 monotonic state before using this protocol to justify security claims.
+
+### Review corrections: registry scope and bounded connections
+
+Recovery now distinguishes a prior recovered incident from the new containment
+whose fence survived a crash. It accepts the newer fence only when the prior
+recovery epoch is a genuine integer equal to its containment epoch plus one,
+and the new fence is strictly later. Same-fence recovery, malformed epochs and
+other conflicts remain denied. Reconstructing a pending transition still does
+not certify external termination or downstream enforcement.
+
+For shared registries, the trusted checkpoint producer can call
+`agent_registry_checkpoint(agent_id=..., fence_bytes=..., incident_bytes=...)`.
+It returns `TrustedRegistryCheckpoint` with `digest_scope="agent-records-v1"`.
+The domain-separated canonical projection commits the selected agent's exact
+record fields, registry version, identity, epoch and incident record order.
+Unrelated agents' writes, including first creation of their incident file, do
+not change this projection. Changes to the selected agent still fail validation
+against its existing checkpoint. The helper only computes a commitment; the
+producer must independently authenticate, persist and protect its freshness.
+
+Existing four-field checkpoints default to `registry-bytes-v1` and continue to
+pin the exact complete file bytes. The low-level captured-byte verifier contract
+has not changed. Use the explicit per-agent format for shared-registry recovery;
+do not refresh whole-file hashes at an unchanged agent epoch. Checkpoint CAS
+rejects implicit changes between scopes. Existing SQLite databases acquire a
+scope column transactionally, preserving all old entries as whole-file pins.
+Moving an existing authority to the new scope requires a separately reviewed
+migration, not relabeling or resetting its history.
+
+The loopback HTTP reference accepts an optional `digest_scope` field and returns
+it for nonlegacy checkpoints. GET uses a single URL-encoded identity segment,
+decoded exactly once (for example `team%2Fworker` for `team/worker`). It rejects
+malformed encodings, raw path separators and query strings.
+
+The server defaults to at most 16 request workers and a five-second absolute
+connection deadline, configurable with `max_workers` and
+`request_timeout_seconds`. Excess connections are closed before allocating a
+worker. Both idle reads and continuously trickled headers/bodies are bounded.
+Connection closure is not transaction cancellation: an authenticated database
+operation may complete after its client disconnects. These resource bounds do
+not establish availability against a sustained local flood, independent trust,
+TLS, key rotation or rollback-proof storage. The endpoint remains experimental
+and loopback-only.
