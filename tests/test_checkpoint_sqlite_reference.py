@@ -23,6 +23,31 @@ def test_reference_checkpoint_persists_restart_and_replays(tmp_path):
     assert SQLiteCheckpointAuthority(path).read("agent") == checkpoint(1, "b")
 
 
+def test_checkpoint_scope_persists_and_cannot_be_silently_reinterpreted(tmp_path):
+    path = tmp_path / "scoped.db"
+    authority = SQLiteCheckpointAuthority(path)
+    initial = TrustedRegistryCheckpoint("agent", 0, "a" * 64, None, "agent-records-v1")
+    assert authority.advance(initial)
+    assert SQLiteCheckpointAuthority(path).read("agent") == initial
+    with pytest.raises(DownstreamDenied, match="scope mismatch"):
+        authority.advance(checkpoint(1, "b"))
+    with pytest.raises(DownstreamDenied, match="invalid checkpoint proposal"):
+        authority.advance(TrustedRegistryCheckpoint("other", 0, "a" * 64, None, "unknown"))
+    assert authority.read("agent") == initial
+
+
+def test_legacy_database_migration_preserves_exact_byte_scope(tmp_path):
+    path = tmp_path / "legacy.db"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE checkpoints (agent_id TEXT PRIMARY KEY, epoch INTEGER NOT NULL, "
+                   "fence_sha256 TEXT NOT NULL, incident_sha256 TEXT)")
+        db.execute("INSERT INTO checkpoints VALUES ('agent', 0, ?, NULL)", ("a" * 64,))
+    authority = SQLiteCheckpointAuthority(path)
+    assert authority.read("agent") == checkpoint(0)
+    assert authority.advance(checkpoint(1, "b"))
+    assert SQLiteCheckpointAuthority(path).read("agent") == checkpoint(1, "b")
+
+
 def test_reference_checkpoint_rejects_rollback_gap_and_conflict(tmp_path):
     authority = SQLiteCheckpointAuthority(tmp_path / "checkpoint.db")
     assert authority.advance(checkpoint(0))

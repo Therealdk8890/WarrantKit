@@ -22,12 +22,23 @@ class SQLiteCheckpointAuthority:
     def __init__(self, db_path: str | Path):
         self._path = str(db_path)
         with self._db() as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS checkpoints (
-                agent_id TEXT PRIMARY KEY,
-                epoch INTEGER NOT NULL,
-                fence_sha256 TEXT NOT NULL,
-                incident_sha256 TEXT
-            )""")
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                db.execute("""CREATE TABLE IF NOT EXISTS checkpoints (
+                    agent_id TEXT PRIMARY KEY,
+                    epoch INTEGER NOT NULL,
+                    fence_sha256 TEXT NOT NULL,
+                    incident_sha256 TEXT,
+                    digest_scope TEXT NOT NULL DEFAULT 'registry-bytes-v1'
+                )""")
+                columns = {row[1] for row in db.execute("PRAGMA table_info(checkpoints)")}
+                if "digest_scope" not in columns:
+                    db.execute("ALTER TABLE checkpoints ADD COLUMN digest_scope "
+                               "TEXT NOT NULL DEFAULT 'registry-bytes-v1'")
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise
 
     @contextmanager
     def _db(self):
@@ -43,7 +54,8 @@ class SQLiteCheckpointAuthority:
             raise DownstreamDenied("invalid checkpoint agent identity")
         with self._db() as db:
             row = db.execute(
-                "SELECT epoch, fence_sha256, incident_sha256 FROM checkpoints WHERE agent_id=?",
+                "SELECT epoch, fence_sha256, incident_sha256, digest_scope "
+                "FROM checkpoints WHERE agent_id=?",
                 (agent_id,),
             ).fetchone()
         return None if row is None else TrustedRegistryCheckpoint(agent_id, *row)
@@ -56,19 +68,20 @@ class SQLiteCheckpointAuthority:
             db.execute("BEGIN IMMEDIATE")
             try:
                 row = db.execute(
-                    "SELECT epoch, fence_sha256, incident_sha256 FROM checkpoints WHERE agent_id=?",
+                    "SELECT epoch, fence_sha256, incident_sha256, digest_scope "
+                    "FROM checkpoints WHERE agent_id=?",
                     (proposed.agent_id,),
                 ).fetchone()
                 previous = None if row is None else TrustedRegistryCheckpoint(proposed.agent_id, *row)
                 changed = MonotonicCheckpointStore.validate_advance(previous, proposed)
                 if changed:
                     db.execute(
-                        "INSERT INTO checkpoints(agent_id, epoch, fence_sha256, incident_sha256) "
-                        "VALUES (?,?,?,?) ON CONFLICT(agent_id) DO UPDATE SET "
+                        "INSERT INTO checkpoints(agent_id, epoch, fence_sha256, incident_sha256, digest_scope) "
+                        "VALUES (?,?,?,?,?) ON CONFLICT(agent_id) DO UPDATE SET "
                         "epoch=excluded.epoch, fence_sha256=excluded.fence_sha256, "
-                        "incident_sha256=excluded.incident_sha256",
+                        "incident_sha256=excluded.incident_sha256, digest_scope=excluded.digest_scope",
                         (proposed.agent_id, proposed.epoch, proposed.fence_sha256,
-                         proposed.incident_sha256),
+                         proposed.incident_sha256, proposed.digest_scope),
                     )
                 db.commit()
                 return changed

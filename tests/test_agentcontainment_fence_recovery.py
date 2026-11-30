@@ -10,6 +10,7 @@ from agentcontain.agentcontainment_fence_recovery import (
     TrustedRegistryCheckpoint,
     MonotonicCheckpointStore,
     reconcile_with_trusted_checkpoint,
+    agent_registry_checkpoint,
     require_verified_against_agentcontainment_fence,
 )
 from agentcontain.downstream_commit_fence import DownstreamCommitFence, DownstreamDenied
@@ -73,6 +74,108 @@ def test_real_incident_record_and_fence_agree(env):
     fences.prepare(agent, 1)
     incidents.record_containment("incident-1", agent, 1)
     assert recover(env).epoch == 1
+
+
+def test_new_fence_after_prior_recovery_survives_missing_new_incident(env):
+    agent, fences, incidents, downstream, endpoint, outbox, signer, fence_path, incident_path = env
+    incidents.record_containment("prior", agent, 1)
+    incidents.mark_recovered("prior")  # Recovery advanced authority to epoch 2.
+    for epoch, active in ((1, False), (2, True)):
+        outbox.enqueue(signer(agent, epoch, active))
+        outbox.deliver_pending(agent, endpoint.apply)
+    # Crash after preparing the next fence, before persisting its incident.
+    fences.prepare(agent, 3)
+    recovered = recover(env)
+    assert recovered.epoch == 3 and recovered.active is False
+    assert outbox.pending(agent) == [recovered]
+    with pytest.raises(PendingDownstreamFence):
+        outbox.require_verified(agent, 3)
+    assert outbox.deliver_pending(agent, endpoint.apply) == 1
+    outbox.require_verified(agent, 3)
+    with pytest.raises(DownstreamDenied, match="fenced"):
+        downstream.commit(downstream.sign_operation(
+            agent_id=agent, epoch=2, operation_id="late-after-restart", value="blocked"))
+
+
+@pytest.mark.parametrize("recovery_epoch", [None, True, -1, 1, 3, "2"])
+def test_new_fence_rejects_malformed_prior_recovery_epoch(env, recovery_epoch):
+    import json
+
+    agent, fences, incidents, downstream, endpoint, outbox, signer, fence_path, incident_path = env
+    incidents.record_containment("prior", agent, 1)
+    incidents.mark_recovered("prior")
+    document = json.loads(incident_path.read_bytes())
+    document["records"][0]["recovery_epoch"] = recovery_epoch
+    incident_path.write_text(json.dumps(document), encoding="utf-8")
+    fences.prepare(agent, 3)
+    with pytest.raises(DownstreamDenied, match="conflicts"):
+        recover(env)
+    assert outbox.pending(agent) == []
+
+
+@pytest.mark.parametrize("has_incident", [False, True])
+def test_agent_checkpoint_survives_another_agents_registry_writes(env, tmp_path, has_incident):
+    from agentcontain.checkpoint_sqlite_reference import SQLiteCheckpointAuthority
+
+    agent, fences, incidents, downstream, endpoint, outbox, signer, fence_path, incident_path = env
+    authority = SQLiteCheckpointAuthority(tmp_path / "independent-checkpoints.db")
+    fences.prepare(agent, 0)
+    authority.advance(agent_registry_checkpoint(
+        agent_id=agent, fence_bytes=fence_path.read_bytes(), incident_bytes=None))
+    fences.prepare(agent, 1)
+    if has_incident:
+        incidents.record_containment("selected-incident", agent, 1)
+    checkpoint = agent_registry_checkpoint(
+        agent_id=agent, fence_bytes=fence_path.read_bytes(),
+        incident_bytes=incident_path.read_bytes() if has_incident else None)
+    authority.advance(checkpoint)
+    # B changes both shared files, including creation of the incident file.
+    fences.prepare("other-agent", 1)
+    incidents.record_containment("other-incident", "other-agent", 1)
+    assert agent_registry_checkpoint(
+        agent_id=agent, fence_bytes=fence_path.read_bytes(),
+        incident_bytes=incident_path.read_bytes()) == checkpoint
+    assert not authority.advance(checkpoint)
+    recovered = reconcile_with_trusted_checkpoint(
+        agent_id=agent, fence_path=fence_path, incident_path=incident_path,
+        outbox=outbox, sign_transition=signer, read_trusted_checkpoint=authority.read)
+    assert recovered.epoch == 1 and recovered.active is False
+    assert not outbox.verified(agent, 1)
+    assert outbox.deliver_pending(agent, endpoint.apply) == 1
+    outbox.require_verified(agent, 1)
+
+
+@pytest.mark.parametrize("changed", ["fence", "incident"])
+def test_agent_checkpoint_rejects_changes_to_the_selected_agent(env, changed):
+    agent, fences, incidents, downstream, endpoint, outbox, signer, fence_path, incident_path = env
+    fences.prepare(agent, 1)
+    checkpoint = agent_registry_checkpoint(
+        agent_id=agent, fence_bytes=fence_path.read_bytes(), incident_bytes=None)
+    if changed == "fence":
+        fences.prepare(agent, 2)
+    else:
+        incidents.record_containment("new-incident", agent, 1)
+    with pytest.raises(DownstreamDenied, match="not authenticated"):
+        reconcile_with_trusted_checkpoint(
+            agent_id=agent, fence_path=fence_path, incident_path=incident_path,
+            outbox=outbox, sign_transition=signer,
+            read_trusted_checkpoint=lambda _: checkpoint)
+    assert outbox.pending(agent) == []
+
+
+@pytest.mark.parametrize("malformed", [
+    b'{"version":1,"records":[],"records":[]}',
+    b'{"version":true,"records":[]}',
+    b'{"version":2,"records":[]}',
+    b'{"version":1,"records":[{"agent_id":"restart-agent","containment_epoch":true}]}',
+    b'{"version":1,"records":[{"agent_id":"restart-agent","containment_epoch":NaN}]}',
+    b'{"version":1,"records":[{"agent_id":"restart-agent","containment_epoch":1},'
+    b'{"agent_id":"restart-agent","containment_epoch":1}]}',
+])
+def test_agent_checkpoint_rejects_ambiguous_registry_projection(malformed):
+    with pytest.raises(DownstreamDenied):
+        agent_registry_checkpoint(agent_id="restart-agent", fence_bytes=malformed,
+                                  incident_bytes=None)
 
 
 def test_recovered_incident_conflicts_with_still_present_fence(env):

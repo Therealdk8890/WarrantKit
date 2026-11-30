@@ -8,6 +8,18 @@ The project is currently pre-1.0. Entries describe shipped repository changes; t
 
 ### Security
 
+- Repair experimental downstream recovery when a newer durable fence survives
+  a crash after an older incident was recovered; retain denial of same-epoch
+  recovery and malformed/conflicting incident state.
+- Add explicit per-agent registry checkpoint projections, so unrelated agents'
+  shared-registry writes do not invalidate recovery. Legacy exact-byte pins
+  retain their meaning; scope changes and same-epoch changes remain denied.
+- Bound the loopback checkpoint reference's pre-authentication workers and
+  enforce an absolute connection deadline, including slow headers/bodies.
+- Decode checkpoint identity paths exactly once, supporting namespaced and
+  percent-containing IDs without aliasing identities.
+- Remove generated Python bytecode from source control and ignore build caches.
+
 - Made the external authorization trust contract explicit (#207).
   `import_authorization` and `ExternalAuthorizationDecision.to_warrant` now
   document that structural validation is not source authentication and point to
