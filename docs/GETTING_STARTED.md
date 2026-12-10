@@ -45,6 +45,8 @@ Run only the command for your framework. For a checkout-based development instal
 
 The optional extras install framework dependencies; they do not configure policy, issue Warrants, provision trusted keys, or create a deployment's enforcement boundary for you. Use the complete guide for imports and setup rather than copying an abbreviated snippet without its signer, verifier, admission, and gateway configuration.
 
+Pick a [starter policy preset](POLICY_PRESETS.md) to avoid writing your first capability list from scratch.
+
 ## 3. Understand the deployment boundary
 
 Before protecting a consequential operation:
