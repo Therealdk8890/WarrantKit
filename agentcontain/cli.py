@@ -16,6 +16,7 @@ from .engine import (
     evidence_envelope,
 )
 from .policy import Policy
+from .policy_presets import list_policy_presets, load_policy_preset
 
 
 def _policy_from_args(args: argparse.Namespace) -> Policy:
@@ -33,6 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
     inspect.add_argument("--json", action="store_true", help="emit the complete operator view as JSON")
     demo = sub.add_parser("demo", help="run the stale-Warrant replay proof (or the simulated lifecycle demo)")
     demo.add_argument("mode", nargs="?", choices=("replay", "lifecycle"), default="replay", help="replay a stale Warrant (default) or show the simulated lifecycle")
+    presets = sub.add_parser("presets", help="list starter policies or print one as JSON")
+    presets.add_argument("name", nargs="?", choices=list_policy_presets(), help="preset to inspect")
     run = sub.add_parser("run", help="admit an execution and optionally contain it")
     run.add_argument("--policy", required=True, help="policy identifier")
     run.add_argument("--agent-id", default="agent", help="agent identity")
@@ -79,6 +82,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.mode == "lifecycle":
             return run_demo()
         return run_stale_warrant_demo()
+    if args.command == "presets":
+        if args.name is None:
+            print("\n".join(list_policy_presets()))
+        else:
+            print(load_policy_preset(args.name).canonical())
+        return 0
     if args.command == "run":
         policy = _policy_from_args(args)
         try:

@@ -32,6 +32,8 @@ after containment: DENIED - runtime execution lease unavailable
 refunds actually issued: [25]
 ```
 
+**Picking your first policy?** Start with the [read-only and draft-report presets](docs/POLICY_PRESETS.md).
+
 ## Why
 
 - **Prompt filters are probabilistic.** WarrantKit makes a deterministic allow-or-deny decision at the tool boundary, outside the model.

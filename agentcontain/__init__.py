@@ -34,6 +34,7 @@ from .incident import IncidentStatus, IncidentSummary
 from .incident_bundle import verify_incident_bundle, write_incident_bundle
 from .operator import EvidenceTimelineEvent, OperatorIncidentView
 from .policy import Policy
+from .policy_presets import list_policy_presets, load_policy_preset
 from .policy_assignment import AssignmentState, PolicyAssignment, PolicyAssignmentRegistry
 from .policy_reconciliation import (
     RolloutReconciliation,
@@ -117,6 +118,8 @@ __all__ = [
     "LifecycleState",
     "PlatformStateMachine",
     "Policy",
+    "list_policy_presets",
+    "load_policy_preset",
     "AssignmentState",
     "PolicyAssignment",
     "PolicyAssignmentRegistry",
