@@ -205,6 +205,11 @@ agent = create_agent(model, tools=[protected_refund])
 contain(admission)
 ```
 
+For a reproducible, opt-in check of local revocation and crash/restart
+behavior, see the [revocation qualification suite](qualification/revocation/README.md).
+It tests disposable same-host reference scenarios, not production containment
+or remote writer enforcement.
+
 Use a deployment-managed signing key and independently provisioned Ed25519 public-key anchor in production. Do not place the private key or unrestricted downstream credentials in the agent process.
 
 ## Critical deployment boundary: credentials
