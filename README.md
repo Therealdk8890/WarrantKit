@@ -11,17 +11,18 @@ WarrantKit gives each agent execution a signed Warrant tied to a policy, a runti
 
 ## Try it in 60 seconds
 
-No LLM, API key, network access, or root needed.
+Use Python 3.11+ in a fresh environment. Download the package and example
+while online. The demos run locally without an LLM, API key or root access.
 
 ```bash
-python -m pip install "warrantkit[attestation]"
+python -m pip install "warrantkit[attestation]==0.2.0"
 warrantkit demo
 ```
 
-Then watch a real tool call get blocked after containment ([source, about 60 lines](examples/kill_switch_refund_agent/refund_agent.py)):
+Then try a simulated refund through the guarded tool ([source, about 60 lines](examples/kill_switch_refund_agent/refund_agent.py)):
 
 ```bash
-curl -sSLO https://raw.githubusercontent.com/Therealdk8890/WarrantKit/main/examples/kill_switch_refund_agent/refund_agent.py
+curl -fSLO https://raw.githubusercontent.com/Therealdk8890/WarrantKit/f7a32be2778dc89fcdcd62750b79282715eaf13c/examples/kill_switch_refund_agent/refund_agent.py
 python refund_agent.py
 ```
 
@@ -31,6 +32,11 @@ contained: complete=True, runtime epoch now 1
 after containment: DENIED - runtime execution lease unavailable
 refunds actually issued: [25]
 ```
+
+The refund list should contain exactly one entry. The second call uses
+the old authority after containment and must leave the list unchanged.
+Apply the same check to a test double for your own tool before connecting
+a live service.
 
 **Picking your first policy?** Start with the [read-only and draft-report presets](docs/POLICY_PRESETS.md).
 
