@@ -5,9 +5,18 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://pypi.org/project/warrantkit/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-**A kill switch for AI agent tool calls: when you contain an agent, the permission it already holds stops working.**
+**Contain an agent to block new guarded tool calls that use its old permissions.**
 
-WarrantKit gives each agent execution a signed Warrant tied to a policy, a runtime identity, and a runtime epoch. Containing the execution advances the epoch, so a Warrant the agent kept is rejected before its next tool call reaches your refund API, database, or other side effect. Adapters cover LangChain, CrewAI, the OpenAI Agents SDK, and synchronous raw MCP handlers.
+This does not, by itself, stop work that already started.
+
+A refund agent processes $25. You revoke its authority. It tries another
+$500 with the same signed permission. [In the demo](examples/kill_switch_refund_agent/refund_agent.py),
+the second call is rejected before the refund function runs.
+
+WarrantKit binds each signed Warrant to a policy, a runtime identity and an
+epoch. Containment advances the epoch. Tools wired through the guard check
+it before acting. Start with the [integration guide](docs/GETTING_STARTED.md).
+Adapters cover LangChain, CrewAI, the OpenAI Agents SDK and synchronous raw MCP handlers.
 
 ## Try it in 60 seconds
 
@@ -38,7 +47,7 @@ the old authority after containment and must leave the list unchanged.
 Apply the same check to a test double for your own tool before connecting
 a live service.
 
-**Picking your first policy?** Start with the [read-only and draft-report presets](docs/POLICY_PRESETS.md).
+**Picking your first policy?** Try the [read-only and draft-report presets](docs/POLICY_PRESETS.md) from a source checkout. They are not included in the PyPI 0.2.0 install above.
 
 ## Why
 
