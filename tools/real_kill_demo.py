@@ -10,7 +10,6 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import time
 from secrets import token_bytes
 
 
@@ -68,9 +67,7 @@ def main() -> int:
         print(f"      Warrant: {admission.warrant.lifecycle.state.value.upper()}")
 
         print("[3/6] Invoking external containment...")
-        started = time.monotonic()
         report = contain(admission)
-        elapsed = time.monotonic() - started
         if not report.complete or not report.external_verified:
             raise RuntimeError(f"runtime enforcement was not verified: {report!r}")
         print("      AgentContainment: external enforcement completed")

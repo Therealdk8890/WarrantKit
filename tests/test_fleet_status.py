@@ -1,7 +1,7 @@
 from agentcontain.policy import Policy
 from agentcontain.policy_assignment import PolicyAssignment, PolicyAssignmentRegistry
 from agentcontain.policy_distribution import PolicyBundle, PolicyRegistry
-from agentcontain.policy_reconciliation import TargetReconciliationState, reconcile_rollout
+from agentcontain.policy_reconciliation import TargetReconciliationState
 from agentcontain.policy_rollout import Rollout
 from agentcontain.fleet_status import FleetPolicyStatus, fleet_policy_status
 

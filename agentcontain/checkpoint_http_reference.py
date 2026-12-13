@@ -124,7 +124,7 @@ def make_checkpoint_server(host: str, port: int, *, database_path: str,
                     raise ValueError("invalid checkpoint fields")
                 proposed = TrustedRegistryCheckpoint(**payload)
                 changed = authority.advance(proposed)
-            except (ValueError, TypeError, KeyError) as exc:
+            except (ValueError, TypeError, KeyError):
                 self._reply(400, {"error": "invalid checkpoint"})
                 return
             except Exception:

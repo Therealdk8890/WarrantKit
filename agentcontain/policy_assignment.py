@@ -93,7 +93,7 @@ class PolicyAssignmentRegistry:
             )
             self._assignments[assignment_id] = rejected
             raise ValueError("policy bundle does not match assignment")
-        accepted = policy_registry.accept(bundle)
+        policy_registry.accept(bundle)
         active = PolicyAssignment(
             **{**assignment.__dict__, "state": AssignmentState.ACTIVE}
         )

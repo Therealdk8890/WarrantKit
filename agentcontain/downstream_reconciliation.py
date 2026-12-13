@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Callable, Protocol
 
 from .downstream_commit_fence import DownstreamDenied
-from .downstream_outbox import DurableTransitionOutbox, PendingDownstreamFence
+from .downstream_outbox import DurableTransitionOutbox
 from .downstream_transition_delivery import TransitionEnvelope
 
 
