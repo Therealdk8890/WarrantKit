@@ -7,7 +7,14 @@
 
 **A kill switch for AI agent tool calls: when you contain an agent, the permission it already holds stops working.**
 
-WarrantKit gives each agent execution a signed Warrant tied to a policy, a runtime identity, and a runtime epoch. Containing the execution advances the epoch, so a Warrant the agent kept is rejected before its next tool call reaches your refund API, database, or other side effect. Adapters cover LangChain, CrewAI, the OpenAI Agents SDK, and synchronous raw MCP handlers.
+A refund agent processes $25. You revoke its authority. It tries another
+$500 with the same signed permission. [In the demo](examples/kill_switch_refund_agent/refund_agent.py),
+the second call is rejected before the refund function runs.
+
+WarrantKit binds each signed Warrant to a policy, a runtime identity and an
+epoch. Containment advances the epoch. Tools wired through the guard check
+it before acting. Start with the [integration guide](docs/GETTING_STARTED.md).
+Adapters cover LangChain, CrewAI, the OpenAI Agents SDK and synchronous raw MCP handlers.
 
 ## Try it in 60 seconds
 
