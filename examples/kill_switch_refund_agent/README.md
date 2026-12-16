@@ -30,7 +30,7 @@ refunds actually issued: [25]
   epoch is fenced out.
 
 To use the same boundary inside an agent framework, see the adapters for
-LangChain, CrewAI, OpenAI Agents and MCP in the main [README](../../README.md).
+LangChain, CrewAI, OpenAI Agents and MCP in the [integration guide](../../docs/GETTING_STARTED.md).
 
 ## Scope
 

@@ -1,6 +1,7 @@
+import sys
 import time
 
-import interleave_test as it
+import pytest
 
 from agentcontain import Policy
 from agentcontain.engine import admit, contain, verify
@@ -26,7 +27,10 @@ class GateEngine:
         return self.last_report
 
 
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="interleave-test requires Python 3.12+")
 def test_containment_and_verification_are_atomic_across_epoch_change():
+    import interleave_test as it
+
     @it.interleave(iterations=100, strategy="dfs", max_preemptions=2)
     def model():
         started = it.Event()

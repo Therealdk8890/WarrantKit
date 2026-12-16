@@ -6,6 +6,10 @@ WarrantKit is developed as an open-source project under the Apache License 2.0. 
 
 ## Development setup
 
+Use a fresh Python 3.12+ environment for the full unit suite. Python 3.11
+skips the deterministic interleaving test because its scheduler requires 3.12.
+The test extra installs the proof libraries and scheduler from PyPI.
+
 ```bash
 git clone --recurse-submodules https://github.com/Therealdk8890/WarrantKit.git
 cd WarrantKit
@@ -15,7 +19,7 @@ python -m pytest -q tests -m "not integration"
 python examples/kill_switch_refund_agent/refund_agent.py
 ```
 
-Tests marked `integration` need Linux with cgroup-v2 privileges; CI runs them in a privileged job, so you do not need root to contribute.
+Integration tests run in separate CI jobs. Some require a different runtime revision, external artifacts or privileged Linux hosts. The commands above run without root.
 
 ## Good places to start
 

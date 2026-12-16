@@ -6,6 +6,13 @@ The project is currently pre-1.0. Entries describe shipped repository changes; t
 
 ## Unreleased
 
+### Python imports and testing
+
+- The new `warrantkit` package exports the same public objects as `agentcontain`.
+  Existing imports, submodule paths and both CLI names continue to work.
+- The test extra includes the proof dependencies from PyPI. Python 3.11
+  skips the interleaving test, which requires Python 3.12 or newer.
+
 ### Security
 
 - Repair experimental downstream recovery when a newer durable fence survives
