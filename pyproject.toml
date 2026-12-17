@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -26,26 +26,26 @@ include = ["agentcontain", "agentcontain.*", "warrantkit"]
 
 [project.optional-dependencies]
 langchain = [
-    "langchain>=1.0,<2",
-    "cryptography>=42",
+    "langchain>=1.6.0,<2",
+    "cryptography>=51.0.1",
 ]
 crewai = [
-    "crewai>=1.15,<2",
-    "cryptography>=42",
+    "crewai>=1.15.52,<2",
+    "cryptography>=51.0.1",
 ]
 openai-agents = [
-    "openai-agents>=0.3,<1",
-    "cryptography>=42",
+    "openai-agents>=0.27.0,<1",
+    "cryptography>=51.0.1",
 ]
 mcp = [
     "mcp>=1.0,<3",
-    "cryptography>=42",
+    "cryptography>=51.0.1",
 ]
 attestation = [
-    "cryptography>=42",
+    "cryptography>=51.0.1",
 ]
 test = [
-    "pytest>=7",
+    "pytest>=9.2.0",
     "claimproofkit==0.1.1",
     "dprovenancekit[crypto]==0.10.0",
     "interleave-test==0.1.0; python_version >= '3.12'",
