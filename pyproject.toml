@@ -22,7 +22,7 @@ agentcontain = "agentcontain.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["agentcontain*"]
+include = ["agentcontain", "agentcontain.*", "warrantkit"]
 
 [project.optional-dependencies]
 langchain = [
@@ -46,6 +46,9 @@ attestation = [
 ]
 test = [
     "pytest>=9.2.0",
+    "claimproofkit==0.1.1",
+    "dprovenancekit[crypto]==0.10.0",
+    "interleave-test==0.1.0; python_version >= '3.12'",
     "warrantkit[attestation]",
     "warrantkit[openai-agents]",
 ]

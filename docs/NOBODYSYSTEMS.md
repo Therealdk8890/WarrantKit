@@ -1,15 +1,8 @@
-# WarrantKit and NobodySystems: evaluation and commercial boundary
+# Evaluating WarrantKit with NobodySystems
 
-## Independent components and buyer-visible separation
-
-| Product | Role | Current evaluation target | Limitation |
-|---|---|---|---|
-| **WarrantKit** (this Apache-2.0 repository) | **Authority** | Signed, runtime/epoch-scoped Warrants; deny-before-side-effect through a framework adapter and controller-owned gateway | Cannot stop direct, unwrapped external side effects or prove kernel isolation by Warrant validation alone |
-| [AgentContainment](https://github.com/Therealdk8890/AgentContainment) (Apache-2.0) | **Enforcement** | Controller-issued execution leases; privileged Linux cgroup-v2/eBPF host proofs | Host/kernel/environment dependent, not universal sandboxing |
-| [DProvenanceKit](https://github.com/Therealdk8890/DProvenanceKit) (Apache-2.0) | **Evidence** | Instrumented trace capture, regression gates, signed artifacts and offline verification | Evidence integrity is not authorization and does not make assertions true |
-| **NobodySystems** (proprietary, private alpha) | **Operations** | Bounded local-controller guarded workflows, operator interfaces, evidence-bundle verification using pinned keys | Not a delivered production fleet, hosted service, arbitrary hostile-agent sandbox, or contracted enterprise SLA |
-
-NobodySystems is the **operational/control-plane layer for teams**. Its intended commercial scope includes organizational policy lifecycle/distribution, cross-engine and cross-run evidence correlation, fleet inventory/operations, enterprise access controls, deployment support and guarantees. These are **planned**, with specific implementation and external validation needed before they can be sold as production commitments. A separate `WarrantKit-Commercial` tenant-ingestion proof of concept is **not** the same thing as a released NobodySystems enterprise edition.
+WarrantKit checks signed permissions before a guarded call. You can run the public examples
+without a commercial service. The [shared guide to the four projects](https://github.com/Therealdk8890/DProvenanceKit/blob/main/docs/NOBODYSYSTEMS.md)
+describes licensing, responsibilities and the limits of the private alpha.
 
 ## Run the public WarrantKit authority proof
 

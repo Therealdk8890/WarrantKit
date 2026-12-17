@@ -14,7 +14,7 @@ WarrantKit coordinates authority lifecycle and evidence. The separate AgentConta
 |---|---|---|
 | [Framework-to-gateway proof](INTEGRATIONS_AND_PROOFS.md) | A retained pre-containment Warrant is rejected before a second protected tool side effect. | Kernel process termination, universal host isolation, or protection for paths that bypass the gateway. |
 | [Linux cgroup-v2 real-kill proof](REAL_KILL_DEMO.md) | On the tested compatible Linux environment, the workload is contained, the cgroup is checked, stale authority is rejected, and evidence is exported and verified. | Universal host security, a compromised-kernel defense, reversal of completed side effects, or proof that every claim in the evidence is true. |
-| [Portable lifecycle demo](../README.md#the-proof-ladder) | A quick orientation to lifecycle and epoch invalidation. | Real kernel process termination or independent host enforcement. |
+| [Portable lifecycle demo](GUARDED_EXECUTION.md#which-proof-should-i-run) | A quick orientation to lifecycle and epoch invalidation. | Real kernel process termination or independent host enforcement. |
 
 If evaluating WarrantKit for the first time, start with the framework-to-gateway proof. Use the Linux real-kill proof when host-level process termination is the claim under review.
 
